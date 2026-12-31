@@ -1,3 +1,5 @@
+// Run npm test on Node 18 or newer. The task doubles exercise the Gulp 4 and
+// gulp-sass 4 pipeline without starting the dev server or loading native Sass.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
