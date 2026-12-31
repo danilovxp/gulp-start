@@ -4,6 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const path = require('node:path');
+const project = file => path.join(__dirname, '..', file);
 
 function pipeline(name) {
   const tasks = {};
@@ -17,13 +19,13 @@ function pipeline(name) {
   };
   const plugins = {
     gulp,
-    'gulp-sass': options => options.outputStyle,
+    'gulp-sass': options => ({ output: options.outputStyle }),
     'gulp-rename': options => options.suffix,
     'gulp-concat': filename => filename,
     'gulp-uglify': () => 'minify',
     'browser-sync': { reload: options => options.stream && 'reload' }
   };
-  vm.runInNewContext(fs.readFileSync('gulpfile.js', 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(project('gulpfile.js'), 'utf8'), {
     require(id) { assert.ok(Object.hasOwn(plugins, id)); return plugins[id]; }
   });
   assert.ok(tasks.default.includes(name));
@@ -36,11 +38,13 @@ test('copies source pages to the served directory before reloading', () => {
 });
 
 test('the page references the compressed stylesheet and bundled script', () => {
-  const page = fs.readFileSync('src/index.html', 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(project('package.json'), 'utf8'));
+  assert.match(pkg.devDependencies['gulp-sass'], /^\^4\./);
+  const page = fs.readFileSync(project('src/index.html'), 'utf8');
   assert.deepEqual(pipeline('scss'), [
-    'src/scss/**/*.scss', 'compressed', '.min', 'public/css', 'reload'
+    'src/scss/**/*.scss', { output: 'compressed' }, '.min', 'public/css', 'reload'
   ]);
-  assert.ok(fs.existsSync('src/scss/index.scss'));
+  assert.ok(fs.existsSync(project('src/scss/index.scss')));
   assert.match(page, /href=["']css\/index\.min\.css["']/);
   assert.deepEqual(pipeline('js'), [
     'src/js/**/*.js', 'index.min.js', 'minify', 'public/js', 'reload'
